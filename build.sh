@@ -13,11 +13,21 @@ done
 for p in $pids; do wait $p; done
 lipo -create build/CatCursor-arm64 build/CatCursor-x86_64 -output "$APP/Contents/MacOS/CatCursor"
 
-for s in 16 32 128 256 512; do
-  "$APP/Contents/MacOS/CatCursor" --icon $s build/Cat.iconset/icon_${s}x${s}.png &
-  "$APP/Contents/MacOS/CatCursor" --icon $((s*2)) build/Cat.iconset/icon_${s}x${s}@2x.png &
-done
-wait
+if "$APP/Contents/MacOS/CatCursor" --icon 1024 build/Cat.iconset/icon_512x512@2x.png 2>/dev/null; then
+  for s in 16 32 128 256 512; do
+    "$APP/Contents/MacOS/CatCursor" --icon $s build/Cat.iconset/icon_${s}x${s}.png &
+    if [[ $s -lt 512 ]]; then
+      "$APP/Contents/MacOS/CatCursor" --icon $((s*2)) build/Cat.iconset/icon_${s}x${s}@2x.png &
+    fi
+  done
+  wait
+else
+  echo "Metal unavailable in headless environment; generating Cat.icns from promo/AppIcon-1024.png"
+  for s in 16 32 128 256 512; do
+    sips -z $s $s promo/AppIcon-1024.png --out build/Cat.iconset/icon_${s}x${s}.png >/dev/null
+    sips -z $((s*2)) $((s*2)) promo/AppIcon-1024.png --out build/Cat.iconset/icon_${s}x${s}@2x.png >/dev/null
+  done
+fi
 iconutil -c icns -o "$APP/Contents/Resources/Cat.icns" build/Cat.iconset
 
 cat > "$APP/Contents/Info.plist" <<PLIST

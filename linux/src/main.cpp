@@ -119,6 +119,12 @@ int main(int argc, char** argv) {
         OffscreenRenderer::instance().shutdown();
         return ok ? 0 : 1;
     }
+    if (int idx = args.indexOf("--icon"); idx >= 0 && idx + 2 < args.size()) {
+        int px = args[idx + 1].toInt();
+        bool ok = px > 0 && Still::appIcon(Style::builtins()[0], px).save(args[idx + 2], "PNG");
+        OffscreenRenderer::instance().shutdown();
+        return ok ? 0 : 1;
+    }
     if (int idx = args.indexOf("--snapstudio"); idx >= 0 && idx + 1 < args.size()) {
         QString outPath = args[idx + 1];
         Model m;
