@@ -22,6 +22,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(EVDEV REQUIRED IMPORTED_TARGET libevdev)
 pkg_check_modules(WAYLAND_CLIENT REQUIRED IMPORTED_TARGET wayland-client)
 pkg_check_modules(PULSE IMPORTED_TARGET libpulse)
+pkg_check_modules(PULSE_SIMPLE IMPORTED_TARGET libpulse-simple)
 
 add_executable(cat-cursor
     src/Math.hpp
@@ -52,6 +53,10 @@ target_compile_definitions(cat-cursor PRIVATE
 if(PULSE_FOUND)
     target_compile_definitions(cat-cursor PRIVATE HAVE_LIBPULSE=1)
     target_link_libraries(cat-cursor PRIVATE PkgConfig::PULSE)
+endif()
+if(PULSE_SIMPLE_FOUND)
+    target_compile_definitions(cat-cursor PRIVATE HAVE_LIBPULSE_SIMPLE=1)
+    target_link_libraries(cat-cursor PRIVATE PkgConfig::PULSE_SIMPLE)
 endif()
 
 target_link_libraries(cat-cursor PRIVATE

@@ -180,6 +180,7 @@ void Model::setNaps(bool v) {
 void Model::setSounds(bool v) {
     if (sounds == v) return;
     sounds = v;
+    if (!sounds) Sounds::instance().stopAll();
     save();
     Q_EMIT settingsChanged();
 }

@@ -396,6 +396,7 @@ StudioWindow::StudioWindow(Model* model_, Overlay* overlay_, QWidget* parent)
     connect(model, &Model::styleChanged, this, &StudioWindow::refreshAll);
     connect(model, &Model::lookChanged, this, &StudioWindow::refreshAll);
     connect(model, &Model::languageChanged, this, &StudioWindow::refreshAll);
+    connect(model, &Model::settingsChanged, this, &StudioWindow::syncCursorControls);
     connect(model, &Model::toggled, this, [this](bool) { buildTopBar(); });
     connect(model, &Model::toyChanged, this, [this](Plaything t) {
         if (t != Plaything::None) stage->playAct(Act::Play);
@@ -525,7 +526,36 @@ void StudioWindow::buildTabBar() {
     tabTitleLbl->setText(L(TABS[currentTab].key));
 }
 
+void StudioWindow::syncCursorControls() {
+    if (tabHideArrowToggle) tabHideArrowToggle->setChecked(model->hidePointer);
+    if (tabDotToggle) {
+        tabDotToggle->setChecked(model->showDot);
+        tabDotToggle->setEnabled(model->hidePointer);
+    }
+    if (tabSoundsToggle) tabSoundsToggle->setChecked(model->sounds);
+    if (tabVolumeSlider) {
+        tabVolumeSlider->setValue(model->soundVolume);
+        tabVolumeSlider->setEnabled(model->sounds);
+    }
+    if (tabLoginToggle) tabLoginToggle->setChecked(model->atLogin());
+    if (tabLoginErrorLbl) {
+        tabLoginErrorLbl->setText(model->loginError);
+        tabLoginErrorLbl->setVisible(!model->loginError.isEmpty());
+    }
+}
+
 void StudioWindow::buildTabContent() {
+    const int savedScroll = (lastBuiltTab == currentTab && tabScroll->verticalScrollBar())
+                                ? tabScroll->verticalScrollBar()->value()
+                                : 0;
+    lastBuiltTab = currentTab;
+    tabHideArrowToggle = nullptr;
+    tabDotToggle = nullptr;
+    tabSoundsToggle = nullptr;
+    tabVolumeSlider = nullptr;
+    tabLoginToggle = nullptr;
+    tabLoginErrorLbl = nullptr;
+
     Style s = model->current();
     bool pic = (s.animal == Animal::Picture);
     auto* content = new QWidget();
@@ -723,28 +753,33 @@ void StudioWindow::buildTabContent() {
         toyNote->setStyleSheet("font-size: 11px; color: rgba(0,0,0,165);");
         v->addWidget(toyNote);
 
-        addToggle(L("cursor.hideArrow"), model->hidePointer, [this](bool on) { model->setHidePointer(on); buildTabContent(); });
-        addToggle(L("cursor.dot"), model->showDot, [this](bool on) { model->setShowDot(on); }, model->hidePointer);
+        tabHideArrowToggle = addToggle(L("cursor.hideArrow"), model->hidePointer, [this](bool on) {
+            model->setHidePointer(on);
+            if (tabDotToggle) tabDotToggle->setEnabled(on);
+        });
+        tabDotToggle = addToggle(L("cursor.dot"), model->showDot, [this](bool on) { model->setShowDot(on); }, model->hidePointer);
         addToggle(L("cursor.typing"), model->hideTyping, [this](bool on) { model->setHideTyping(on); });
         addToggle(L("cursor.naps"), model->naps, [this](bool on) { model->setNaps(on); });
 
-        addToggle(L("cursor.sounds"), model->sounds, [this](bool on) {
+        tabSoundsToggle = addToggle(L("cursor.sounds"), model->sounds, [this](bool on) {
             model->setSounds(on);
+            if (tabVolumeSlider) tabVolumeSlider->setEnabled(on);
             if (on) model->playSound(Act::Meow);
-            buildTabContent();
         });
-        auto* volSl = addSlider(L("cursor.volume"), Bit::Volume, 0.05, 1.0, model->soundVolume,
-                                [this](double x) { model->setSoundVolume(x); },
-                                [this]() { model->playSound(Act::Meow); });
-        volSl->setEnabled(model->sounds);
+        tabVolumeSlider = addSlider(L("cursor.volume"), Bit::Volume, 0.05, 1.0, model->soundVolume,
+                                    [this](double x) { model->setSoundVolume(x); },
+                                    [this]() { model->playSound(Act::Meow); });
+        tabVolumeSlider->setEnabled(model->sounds);
 
-        addToggle(L("cursor.login"), model->atLogin(), [this](bool on) { model->setAtLogin(on); buildTabContent(); });
-        if (!model->loginError.isEmpty()) {
-            auto* err = new QLabel(model->loginError, content);
-            err->setWordWrap(true);
-            err->setStyleSheet("font-size: 11px; color: #C02020;");
-            v->addWidget(err);
-        }
+        tabLoginToggle = addToggle(L("cursor.login"), model->atLogin(), [this](bool on) {
+            model->setAtLogin(on);
+            syncCursorControls();
+        });
+        tabLoginErrorLbl = new QLabel(model->loginError, content);
+        tabLoginErrorLbl->setWordWrap(true);
+        tabLoginErrorLbl->setStyleSheet("font-size: 11px; color: #C02020;");
+        tabLoginErrorLbl->setVisible(!model->loginError.isEmpty());
+        v->addWidget(tabLoginErrorLbl);
 
         if (overlay && overlay->isRunning() && !overlay->hasEvdevAccess()) {
             auto* hint = new QLabel(
@@ -777,6 +812,9 @@ void StudioWindow::buildTabContent() {
 
     v->addStretch();
     tabScroll->setWidget(content);
+    if (savedScroll > 0 && tabScroll->verticalScrollBar()) {
+        tabScroll->verticalScrollBar()->setValue(savedScroll);
+    }
 }
 
 void StudioWindow::buildGallery() {

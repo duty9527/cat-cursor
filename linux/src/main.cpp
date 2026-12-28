@@ -192,14 +192,17 @@ int main(int argc, char** argv) {
     // System tray icon + context menu
     QSystemTrayIcon tray;
     QMenu trayMenu;
-    auto rebuildTray = [&]() {
+    bool lastTraySounds = model.sounds;
+    auto rebuildTrayIcons = [&]() {
         Style s = model.current();
         QImage hd = Still::head(s, 64);
         if (!hd.isNull()) tray.setIcon(QIcon(QPixmap::fromImage(hd)));
         QImage ai = Still::appIcon(s, 256, model.look);
         if (!ai.isNull()) app.setWindowIcon(QIcon(QPixmap::fromImage(ai)));
         tray.setToolTip("Cat Cursor — " + s.title());
-
+    };
+    auto rebuildTrayMenu = [&]() {
+        lastTraySounds = model.sounds;
         trayMenu.clear();
         QAction* toggleAct = trayMenu.addAction(L(model.enabled ? "menu.off" : "menu.on") + "  (Ctrl+Alt+Shift+C)");
         QObject::connect(toggleAct, &QAction::triggered, &app, [&]() { model.setEnabled(!model.enabled); });
@@ -220,9 +223,10 @@ int main(int argc, char** argv) {
         QAction* soundAct = trayMenu.addAction(L("menu.sounds"));
         soundAct->setCheckable(true);
         soundAct->setChecked(model.sounds);
-        QObject::connect(soundAct, &QAction::triggered, &app, [&](bool on) {
-            model.setSounds(on);
-            if (on) model.playSound(Act::Meow);
+        QObject::connect(soundAct, &QAction::triggered, &app, [&](bool) {
+            bool next = !model.sounds;
+            model.setSounds(next);
+            if (next) model.playSound(Act::Meow);
         });
 
         trayMenu.addSeparator();
@@ -232,6 +236,10 @@ int main(int argc, char** argv) {
         QAction* quitAct = trayMenu.addAction(L("menu.quit"));
         QObject::connect(quitAct, &QAction::triggered, &app, &QCoreApplication::quit);
     };
+    auto rebuildTray = [&]() {
+        rebuildTrayIcons();
+        rebuildTrayMenu();
+    };
 
     tray.setContextMenu(&trayMenu);
     QObject::connect(&tray, &QSystemTrayIcon::activated, &app, [&](QSystemTrayIcon::ActivationReason r) {
@@ -240,13 +248,15 @@ int main(int argc, char** argv) {
 
     QObject::connect(&model, &Model::toggled, &app, [&](bool on) {
         if (on) overlay.start(); else overlay.stop();
-        rebuildTray();
+        rebuildTrayMenu();
     });
     QObject::connect(&model, &Model::styleChanged, &app, rebuildTray);
-    QObject::connect(&model, &Model::lookChanged, &app, rebuildTray);
-    QObject::connect(&model, &Model::languageChanged, &app, rebuildTray);
-    QObject::connect(&model, &Model::settingsChanged, &app, rebuildTray);
-    QObject::connect(&overlay, &Overlay::yarnChanged, &app, [&](bool) { rebuildTray(); });
+    QObject::connect(&model, &Model::lookChanged, &app, rebuildTrayIcons);
+    QObject::connect(&model, &Model::languageChanged, &app, rebuildTrayMenu);
+    QObject::connect(&model, &Model::settingsChanged, &app, [&]() {
+        if (lastTraySounds != model.sounds) rebuildTrayMenu();
+    });
+    QObject::connect(&overlay, &Overlay::yarnChanged, &app, [&](bool) { rebuildTrayMenu(); });
 
     QObject::connect(&app, &QCoreApplication::aboutToQuit, &app, [&]() {
         model.save();

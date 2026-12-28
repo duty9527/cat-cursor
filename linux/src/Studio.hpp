@@ -9,6 +9,7 @@
 
 #include <QElapsedTimer>
 #include <QOpenGLWidget>
+#include <QPointer>
 #include <QTimer>
 #include <QWidget>
 
@@ -69,12 +70,21 @@ private:
     void buildStageArea();
     void buildTabBar();
     void buildTabContent();
+    void syncCursorControls();
     void buildGallery();
     void applyThemePalette();
 
     Model* model = nullptr;
     Overlay* overlay = nullptr;
     int currentTab = 0;
+    int lastBuiltTab = -1;
+
+    QPointer<PlayToggle> tabHideArrowToggle;
+    QPointer<PlayToggle> tabDotToggle;
+    QPointer<PlayToggle> tabSoundsToggle;
+    QPointer<PlaySlider> tabVolumeSlider;
+    QPointer<PlayToggle> tabLoginToggle;
+    QPointer<QLabel> tabLoginErrorLbl;
 
     StageWidget* stage = nullptr;
     QLabel* badgeLbl = nullptr;
