@@ -46,9 +46,9 @@ jobs:
           $p.Kill(); Start-Sleep 2; $left = @(Get-Process 'Cat Cursor' -ErrorAction SilentlyContinue).Count; "copies after it was killed: $left"
           if ($left) { exit 1 }
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
-          name: windows
+          name: windows-debug-shots
           path: |
             windows/out/Cat Cursor.exe
             shots

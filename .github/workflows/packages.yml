@@ -1,7 +1,22 @@
-name: Build Installers (Windows amd64 & macOS)
+name: Build & Publish Releases
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name'
+        required: false
+        default: 'v1.4.0-sprout'
+      macos_runner:
+        description: 'macOS runner label'
+        required: false
+        default: 'macos-26-intel'
+        type: choice
+        options:
+          - macos-26-intel
+          - macos-15-intel
+          - macos-15
+          - macos-latest
   push:
     branches: [main]
     tags: ['v*']
@@ -9,11 +24,33 @@ on:
 permissions:
   contents: write
 
+env:
+  RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.tag || 'v1.4.0-sprout' }}
+
 jobs:
+  prepare-release:
+    name: Prepare GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ensure release exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              -R "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --latest \
+              --title "Cat Cursor $RELEASE_TAG" \
+              --notes "Prebuilt packages for Windows (amd64) and macOS (Intel amd64 + Apple Silicon universal), including the built-in Sprout (小草) character."
+          fi
+
   windows-amd64:
     name: Windows amd64
+    needs: prepare-release
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: windows
@@ -34,7 +71,6 @@ jobs:
             dotnet build -c Release -p:PlatformTarget=x64 -o out -nologo -v q
             if ($LASTEXITCODE) { exit 1 }
           }
-          # Verify PE machine type is AMD64 (0x8664)
           $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path "out/Cat Cursor.exe"))
           $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
           $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
@@ -53,30 +89,21 @@ jobs:
             exit 1
           }
 
-      - name: Package Windows amd64 installer and portable zip
+      - name: Package lean Cat-Cursor-Windows.zip
         run: |
-          Compress-Archive -Path "out/Cat Cursor.exe" -DestinationPath "dist/Cat-Cursor-Windows-amd64-portable.zip" -Force
-          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
-          if (!$iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
-          if (!(Test-Path $iscc)) {
-            choco install innosetup -y --no-progress
-            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          }
-          & $iscc installer.iss
-          if ($LASTEXITCODE) { exit 1 }
-          Get-ChildItem dist | Format-Table Name, Length
+          Compress-Archive -Path "out/Cat Cursor.exe" -DestinationPath "dist/Cat-Cursor-Windows.zip" -CompressionLevel Optimal -Force
+          Get-ChildItem dist/Cat-Cursor-Windows.zip | Format-Table Name, Length
 
-      - name: Upload Windows amd64 packages
-        uses: actions/upload-artifact@v4
-        with:
-          name: Cat-Cursor-Windows-amd64
-          path: |
-            windows/dist/Cat-Cursor-Setup-Windows-amd64.exe
-            windows/dist/Cat-Cursor-Windows-amd64-portable.zip
+      - name: Upload Windows package to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "$env:RELEASE_TAG" dist/Cat-Cursor-Windows.zip --clobber -R "$env:GITHUB_REPOSITORY"
 
   macos-universal:
     name: macOS (Intel amd64 + Apple Silicon)
-    runs-on: macos-15-intel
+    needs: prepare-release
+    runs-on: ${{ inputs.macos_runner || 'macos-26-intel' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -89,6 +116,7 @@ jobs:
           lipo -info "build/Cat Cursor.app/Contents/MacOS/CatCursor"
           lipo -info "build/Cat Cursor.app/Contents/MacOS/CatCursor" | grep -q "x86_64"
           lipo -info "build/Cat Cursor.app/Contents/MacOS/CatCursor" | grep -q "arm64"
+          ls -lh build/Cat-Cursor.zip
 
       - name: Verify Metal shader compiles cleanly
         run: |
@@ -103,50 +131,8 @@ jobs:
         run: |
           "build/Cat Cursor.app/Contents/MacOS/CatCursor" --logictest
 
-      - name: Package macOS DMG and ZIP
-        run: |
-          cp build/Cat-Cursor.zip build/Cat-Cursor-macOS-universal.zip
-          rm -rf build/dmg
-          mkdir -p build/dmg
-          cp -R "build/Cat Cursor.app" build/dmg/
-          ln -s /Applications build/dmg/Applications
-          for attempt in 1 2 3; do
-            if hdiutil create -volname "Cat Cursor" -srcfolder build/dmg -ov -format UDZO "build/Cat-Cursor-macOS-universal.dmg"; then
-              break
-            fi
-            if [ "$attempt" -eq 3 ]; then exit 1; fi
-            sleep 4
-          done
-          ls -lh build/Cat-Cursor-macOS-universal.*
-
-      - name: Upload macOS packages
-        uses: actions/upload-artifact@v4
-        with:
-          name: Cat-Cursor-macOS-universal
-          path: |
-            build/Cat-Cursor-macOS-universal.dmg
-            build/Cat-Cursor-macOS-universal.zip
-
-  release:
-    name: Publish GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [windows-amd64, macos-universal]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: release-assets
-          merge-multiple: true
-
-      - name: Create or update GitHub Release
+      - name: Upload macOS package to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/* --clobber
-          else
-            gh release create "$TAG" release-assets/* \
-              --title "Cat Cursor $TAG" \
-              --notes "Prebuilt installers for Windows (amd64) and macOS (Intel amd64 + Apple Silicon universal), including the Sprout (小草) mascot."
-          fi
+          gh release upload "$RELEASE_TAG" build/Cat-Cursor.zip --clobber -R "$GITHUB_REPOSITORY"
