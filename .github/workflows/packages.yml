@@ -1,0 +1,143 @@
+name: Build Installers (Windows amd64 & macOS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows-amd64:
+    name: Windows amd64
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: windows
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Windows amd64 executable
+        run: |
+          dotnet build -c Release -p:PlatformTarget=x64 -o out -nologo -v q
+          if ($LASTEXITCODE) { exit 1 }
+          if (!(Test-Path cat.ico)) {
+            $p = Start-Process "out/Cat Cursor.exe" -ArgumentList '--icon', 'cat.ico' -Wait -PassThru
+            if ($p.ExitCode) {
+              if (Test-Path "$env:TEMP/catcursor-error.txt") { Get-Content "$env:TEMP/catcursor-error.txt" }
+              exit 1
+            }
+            dotnet build -c Release -p:PlatformTarget=x64 -o out -nologo -v q
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          # Verify PE machine type is AMD64 (0x8664)
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path "out/Cat Cursor.exe"))
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3C)
+          $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+          "PE machine: 0x{0:X4}" -f $machine
+          if ($machine -ne 0x8664) { throw "Expected AMD64 (0x8664), got 0x$($machine.ToString('X4'))" }
+          Get-ChildItem out | Format-Table Name, Length
+
+      - name: Run logic tests
+        run: |
+          mkdir ../settings, dist -Force | Out-Null
+          $env:CATCURSOR_DIR = (Resolve-Path ../settings).Path
+          $p = Start-Process "out/Cat Cursor.exe" -ArgumentList '--logictest', 'dist/logic.txt' -Wait -PassThru
+          if (Test-Path dist/logic.txt) { Get-Content dist/logic.txt }
+          if ($p.ExitCode) {
+            if (Test-Path "$env:TEMP/catcursor-error.txt") { Get-Content "$env:TEMP/catcursor-error.txt" }
+            exit 1
+          }
+
+      - name: Package Windows amd64 installer and portable zip
+        run: |
+          Compress-Archive -Path "out/Cat Cursor.exe" -DestinationPath "dist/Cat-Cursor-Windows-amd64-portable.zip" -Force
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (!$iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          if (!(Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc installer.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Upload Windows amd64 packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cat-Cursor-Windows-amd64
+          path: |
+            windows/dist/Cat-Cursor-Setup-Windows-amd64.exe
+            windows/dist/Cat-Cursor-Windows-amd64-portable.zip
+
+  macos-universal:
+    name: macOS (Intel amd64 + Apple Silicon)
+    runs-on: macos-14
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build universal macOS app (x86_64 + arm64)
+        shell: zsh {0}
+        run: |
+          chmod +x build.sh
+          ./build.sh --no-install
+          lipo -info "build/Cat Cursor.app/Contents/MacOS/CatCursor"
+          lipo -info "build/Cat Cursor.app/Contents/MacOS/CatCursor" | grep -q "x86_64"
+          lipo -info "build/Cat Cursor.app/Contents/MacOS/CatCursor" | grep -q "arm64"
+
+      - name: Run logic tests
+        run: |
+          "build/Cat Cursor.app/Contents/MacOS/CatCursor" --logictest
+
+      - name: Package macOS DMG and ZIP
+        run: |
+          cp build/Cat-Cursor.zip build/Cat-Cursor-macOS-universal.zip
+          rm -rf build/dmg
+          mkdir -p build/dmg
+          cp -R "build/Cat Cursor.app" build/dmg/
+          ln -s /Applications build/dmg/Applications
+          for attempt in 1 2 3; do
+            if hdiutil create -volname "Cat Cursor" -srcfolder build/dmg -ov -format UDZO "build/Cat-Cursor-macOS-universal.dmg"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep 4
+          done
+          ls -lh build/Cat-Cursor-macOS-universal.*
+
+      - name: Upload macOS packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cat-Cursor-macOS-universal
+          path: |
+            build/Cat-Cursor-macOS-universal.dmg
+            build/Cat-Cursor-macOS-universal.zip
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows-amd64, macos-universal]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" release-assets/* \
+              --title "Cat Cursor $TAG" \
+              --notes "Prebuilt installers for Windows (amd64) and macOS (Intel amd64 + Apple Silicon universal), including the Sprout (小草) mascot."
+          fi

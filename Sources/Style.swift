@@ -2,7 +2,7 @@ import AppKit
 import simd
 
 enum Animal: String, Codable, CaseIterable, Identifiable {
-    case cat, fox, bunny, bear, dog, picture
+    case cat, fox, bunny, bear, dog, sprout, picture
     var id: String { rawValue }
     var label: String { L("animal.\(rawValue)") }
     var word: String {
@@ -12,6 +12,7 @@ enum Animal: String, Codable, CaseIterable, Identifiable {
         case .bunny: return "SQUEAK!"
         case .bear: return "ROAR!"
         case .dog: return "WOOF!"
+        case .sprout: return "HIYA!"
         case .picture: return "HEY!"
         }
     }
@@ -79,11 +80,12 @@ struct Style: Codable, Identifiable, Equatable {
         Style(id: "bouldor", name: "Bouldor", animal: .bear, pattern: .suit, fur: "A8704A", fur2: "1F8A63", eye: "FFFFFF", pupil: "160C07", pupilSize: 0.75, eyeSize: 0.9, inner: "D9B48C", nose: true, accent: "E0A03A", accessory: .cape, accessoryColor: "E8702A", chub: 1.24, word: "BOOM!", hero: .quake),
         Style(id: "duskclaw", name: "Duskclaw", animal: .cat, pattern: .hood, fur: "8D8797", fur2: "1E1B2B", eye: "7CF0B4", pupil: "10131A", pupilSize: 0.5, inner: "4A3F6B", accent: "7A4FE0", accessory: .cape, accessoryColor: "5038B0", word: "POOF!", hero: .shadow),
         Style(id: "novahound", name: "Novahound", animal: .dog, pattern: .suit, fur: "FFF4E2", fur2: "0F8B8D", eye: "FFFFFF", pupil: "1B110B", pupilSize: 0.78, outline: "CDB79C", inner: "A86A3D", nose: true, accent: "FFC933", accessory: .cape, accessoryColor: "F0569A", word: "TA-DA!", hero: .stars),
+        Style(id: "sprout", name: "Sprout", animal: .sprout, pattern: .solid, fur: "74BA25", fur2: "FFFFFF", eye: "141D0D", pupil: "0B1107", pupilSize: 0.88, eyeSize: 0.92, outline: "FAFAF7", inner: "14240B", nose: false, accent: "74BA25", accessoryColor: "5A941E", word: "HIYA!"),
     ]
     /// What people read. A style is saved with its English words, and words somebody typed are never translated.
     var title: String { let b = Style.builtins.first { $0.id == id }; return b?.name == name ? L("style.\(id)") : name }
     var says: String { Style.words[word].map { L("word.\($0)") } ?? word }
-    private static let words = ["MEOW!": "meow", "YIP!": "yip", "SQUEAK!": "squeak", "ROAR!": "roar", "WOOF!": "woof", "HEY!": "hey", "RIBBIT!": "ribbit", "ZAP!": "zap", "FWOOSH!": "fwoosh", "BRRR!": "brrr", "BOOM!": "boom", "POOF!": "poof", "TA-DA!": "tada"]
+    private static let words = ["MEOW!": "meow", "YIP!": "yip", "SQUEAK!": "squeak", "ROAR!": "roar", "WOOF!": "woof", "HEY!": "hey", "RIBBIT!": "ribbit", "ZAP!": "zap", "FWOOSH!": "fwoosh", "BRRR!": "brrr", "BOOM!": "boom", "POOF!": "poof", "TA-DA!": "tada", "HIYA!": "hiya"]
     var isBuiltin: Bool { Style.builtins.contains { $0.id == id } }
 
     static func random() -> Style {

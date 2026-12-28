@@ -139,6 +139,7 @@
     "animal.bunny": "Conejo",
     "animal.bear": "Oso",
     "animal.dog": "Perro",
+    "animal.sprout": "Brote",
     "animal.picture": "Imagen / emoji",
     "pattern.solid": "Liso",
     "pattern.tabby": "Atigrado",
@@ -178,6 +179,7 @@
     "style.bouldor": "Bouldor",
     "style.duskclaw": "Duskclaw",
     "style.novahound": "Novahound",
+    "style.sprout": "Brote",
     "surprise.names": "Galleta, Píxel, Mochi, Fideo, Gofre, Pepinillo, Cometa, Oliva, Tofu, Ziggy",
     "word.meow": "¡MIAU!",
     "word.yip": "¡YIP!",
@@ -191,6 +193,7 @@
     "word.brrr": "¡BRRR!",
     "word.boom": "¡BUM!",
     "word.poof": "¡PUF!",
-    "word.tada": "¡TACHÁN!"
+    "word.tada": "¡TACHÁN!",
+    "word.hiya": "¡VAMOS!"
   }
 }

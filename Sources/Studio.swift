@@ -82,7 +82,7 @@ enum Thumbs {
         let i = draw(s, side); cache[key] = i; return i
     }
     private static func draw(_ s: Style, _ side: CGFloat) -> NSImage {
-        let crop = s.animal == .picture ? CGRect(x: 52, y: 40, width: 136, height: 136) : CGRect(x: 52, y: 38, width: 142, height: 142)
+        let crop = s.animal == .picture ? CGRect(x: 52, y: 40, width: 136, height: 136) : (s.animal == .sprout ? CGRect(x: 42, y: 40, width: 156, height: 156) : CGRect(x: 52, y: 38, width: 142, height: 142))
         return Still.image(s, heading: -2.2, scale: 2 * side / crop.width, crop: crop).map { NSImage(cgImage: $0, size: NSSize(width: side, height: side)) } ?? NSImage()
     }
 }
@@ -240,7 +240,7 @@ struct StyleEditor: View {
                 } else {
                     tiles(L("edit.pattern"), Pattern.allCases, s.pattern, \.label, { $0.pattern = $1 }) { $0.pattern = $1 }
                     color(L("edit.mainColour"), \.fur)
-                    if s.pattern != .solid || s.animal == .bear { color(L("edit.secondColour"), \.fur2) }
+                    if s.pattern != .solid || s.animal == .bear || s.animal == .sprout { color(L("edit.secondColour"), \.fur2) }
                     color(L("edit.insideEars"), \.inner)
                 }
             case 1:

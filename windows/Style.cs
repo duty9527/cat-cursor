@@ -5,7 +5,7 @@ using System.Linq;
 using System.Reflection;
 
 // Member names match the Mac app's styles.json, so styles can be shared between the two.
-enum Animal { cat, fox, bunny, bear, dog, picture }
+enum Animal { cat, fox, bunny, bear, dog, sprout, picture }
 enum Pattern { solid, tabby, tuxedo, patches, points, spots }
 enum Accessory { none, collar, bow, santa }
 
@@ -30,7 +30,7 @@ sealed class Style
     public static string[] AnimalLabels => Enum.GetNames(typeof(Animal)).Select(n => Lang.L("animal." + n)).ToArray();
     public static string[] PatternLabels => Enum.GetNames(typeof(Pattern)).Select(n => Lang.L("pattern." + n)).ToArray();
     public static string[] AccessoryLabels => Enum.GetNames(typeof(Accessory)).Select(n => Lang.L("wear." + n)).ToArray();
-    public static string Word(Animal a) => new[] { "MEOW!", "YIP!", "SQUEAK!", "ROAR!", "WOOF!", "HEY!" }[(int)a];
+    public static string Word(Animal a) => new[] { "MEOW!", "YIP!", "SQUEAK!", "ROAR!", "WOOF!", "HIYA!", "HEY!" }[(int)a];
 
     public static readonly Style[] Builtins = {
         new Style { id = "midnight" },
@@ -45,11 +45,12 @@ sealed class Style
         new Style { id = "puppy", name = "Puppy", animal = Animal.dog, pattern = Pattern.patches, fur = "FFF4E2", fur2 = "A86A3D", eye = "2A1B12", pupil = "1B110B", pupilSize = 0.9f, outline = "CDB79C", inner = "A86A3D", nose = true, accessory = Accessory.collar, accessoryColor = "3E8EDE", word = "WOOF!" },
         new Style { id = "santa", name = "Santa Paws", accessory = Accessory.santa },
         new Style { id = "frog", name = "Emoji", animal = Animal.picture, word = "RIBBIT!" },
+        new Style { id = "sprout", name = "Sprout", animal = Animal.sprout, pattern = Pattern.solid, fur = "74BA25", fur2 = "FFFFFF", eye = "141D0D", pupil = "0B1107", pupilSize = 0.88f, eyeSize = 0.92f, outline = "FAFAF7", inner = "14240B", nose = false, accent = "74BA25", accessoryColor = "5A941E", word = "HIYA!" },
     };
     /// What people read. A style is saved with its English words, and words somebody typed are never translated.
     public string Title { get { var b = Builtins.FirstOrDefault(x => x.id == id); return b != null && b.name == name ? Lang.L("style." + id) : name; } }
     public string Says => Words.TryGetValue(word ?? "", out var k) ? Lang.L("word." + k) : word;
-    static readonly Dictionary<string, string> Words = new Dictionary<string, string> { ["MEOW!"] = "meow", ["YIP!"] = "yip", ["SQUEAK!"] = "squeak", ["ROAR!"] = "roar", ["WOOF!"] = "woof", ["HEY!"] = "hey", ["RIBBIT!"] = "ribbit", ["ZAP!"] = "zap", ["FWOOSH!"] = "fwoosh", ["BRRR!"] = "brrr", ["BOOM!"] = "boom", ["POOF!"] = "poof", ["TA-DA!"] = "tada" };
+    static readonly Dictionary<string, string> Words = new Dictionary<string, string> { ["MEOW!"] = "meow", ["YIP!"] = "yip", ["SQUEAK!"] = "squeak", ["ROAR!"] = "roar", ["WOOF!"] = "woof", ["HEY!"] = "hey", ["RIBBIT!"] = "ribbit", ["ZAP!"] = "zap", ["FWOOSH!"] = "fwoosh", ["BRRR!"] = "brrr", ["BOOM!"] = "boom", ["POOF!"] = "poof", ["TA-DA!"] = "tada", ["HIYA!"] = "hiya" };
     public bool IsBuiltin => Builtins.Any(b => b.id == id);
     public Style Copy() => (Style)MemberwiseClone();
 

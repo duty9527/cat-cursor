@@ -77,6 +77,8 @@ sealed class Rig
 
     RigFrame Run(Style s, EyeMode eyes, float spinner, float time, float shadow)
     {
+        if (s.animal == Animal.sprout) return RunSprout(s, eyes, spinner, time, shadow);
+
         // Torso
         var axis = (pose.chest - pose.hip).Unit;
         var dorsal = (new V3(-axis.z, 0, axis.x) + new V3(0, 0, 0.001f)).Unit;
@@ -188,6 +190,132 @@ sealed class Rig
         o.bones.Add(tail.ToArray());
         o.bones.Add(new[] { Flat(pose.hip), Flat(V3.Mix(pose.hip, pose.chest, 0.5f)), Flat(pose.chest), Flat(neckEnd), Flat(pose.head) });
         o.bones.Add(new[] { Flat(pose.head), Flat(H(-2, 9, 14)), Flat(H(-4, 13, 36)) }); o.bones.Add(new[] { Flat(pose.head), Flat(H(-2, -9, 14)), Flat(H(-4, -13, 36)) });
+        return o;
+    }
+
+    RigFrame RunSprout(Style s, EyeMode eyes, float spinner, float time, float shadow)
+    {
+        float Mix(float a, float b, float t) => a + (b - a) * t;
+        float sitAmt = clamp01((30 - pose.hip.z) / 14);
+        float sleepAmt = clamp01((24 - pose.chest.z) / 10);
+        float bowAmt = clamp01((30 - pose.chest.z) / 12) * (1 - sleepAmt) * (1 - pose.tuck);
+        float stand = (1 - sleepAmt) * (1 - pose.tuck);
+
+        var hipS = new V3(-0.5f, pose.hip.y * 0.40f, Mix(22.5f, 16.0f, sitAmt) + (pose.hip.z - 33) * 0.24f * (1 - sitAmt));
+        var chestS = new V3(0.2f + bowAmt * 4.5f + (pose.chest.x - 11) * 0.24f, pose.chest.y * 0.40f,
+                            Mix(34.5f, 26.5f, sitAmt) - bowAmt * 2.5f + (pose.chest.z - 34) * 0.24f * (1 - sitAmt));
+        var headS = new V3(1.2f + bowAmt * 5.5f + (pose.head.x - 23) * 0.22f, pose.head.y * 0.46f,
+                           Mix(77.0f, 67.0f, sitAmt) - bowAmt * 4.5f + (pose.head.z - 58) * 0.24f * (1 - sitAmt));
+
+        var hipP = V3.Mix(V3.Mix(hipS, new V3(-8, 0, 13), sleepAmt), new V3(-4, 0, 20), pose.tuck);
+        var chestP = V3.Mix(V3.Mix(chestS, new V3(4, 0, 16), sleepAmt), new V3(4, 0, 25), pose.tuck);
+        var headP = V3.Mix(V3.Mix(headS, new V3(12, 2, 39), sleepAmt), new V3(5, 0, 40), pose.tuck);
+
+        float tw = 7.4f * s.chub, tr = 9.2f * s.chub;
+        var tAxis = (chestP - hipP + new V3(0, 0, 0.001f)).Unit;
+        var dorsal = (new V3(-tAxis.z, 0, tAxis.x) + new V3(0.001f, 0, 0.001f)).Unit;
+        Add(hipP + new V3(0, -tw, 0), tr, hipP + new V3(0, tw, 0), tr, Part.body, 0, dorsal, 0, 0.5f);
+        Add(chestP + new V3(0, -tw, 0), tr, chestP + new V3(0, tw, 0), tr, Part.body, 0, dorsal, 0.5f, 1);
+        Add(hipP + new V3(0, -tw, 0), tr, chestP + new V3(0, -tw, 0), tr, Part.body, 0, dorsal);
+        Add(hipP + new V3(0, tw, 0), tr, chestP + new V3(0, tw, 0), tr, Part.body, 0, dorsal);
+
+        float cyaw = cos(pose.headYaw), syaw = sin(pose.headYaw), cp = cos(pose.headPitch * 0.55f), sp = sin(pose.headPitch * 0.55f), cr2 = cos(pose.headRoll), sr = sin(pose.headRoll);
+        F = new V3(cyaw * cp, syaw * cp, sp); V3 L0 = new V3(-syaw, cyaw, 0), U0 = V3.Cross(F, L0);
+        L = L0 * cr2 + U0 * sr; U = U0 * cr2 - L0 * sr; hs = s.head;
+        float maneS = 0.78f + 0.22f * s.ears * (1 - pose.tuck * 0.18f);
+        V3 SH(float f, float l, float u) => headP + (F * f + L * l + U * u) * hs;
+
+        // Single clean analytic 4-leaf clover head anchor (shader draws C-infinity clover mane + organic white face)
+        Add(SH(2.0f, 0, 0), 32.0f * hs * maneS, SH(2.0f, 0, 0.1f), 32.0f * hs * maneS, Part.head, 0, U, maneS, hs);
+
+        void BLeg(V3 origFoot, float side)
+        {
+            var d = origFoot - new V3(-20, side * 7.5f, 5);
+            float legR = 6.5f * (0.85f + 0.15f * s.chub);
+            float legY = side * (tw + tr - legR);
+            var standFoot = new V3(d.x * 0.45f, legY, legR + max(0, d.z) * 0.95f);
+            var foot = V3.Mix(V3.Mix(V3.Mix(standFoot, new V3(9.5f, legY, legR + 0.5f), sitAmt), new V3(-6, side * 9.5f, legR), sleepAmt), new V3(2, side * 7, 9), pose.tuck);
+            var root = hipP + new V3(0, legY, -0.5f);
+            var knee = V3.Mix(root, foot, 0.36f) + new V3(0.20f * (1 - sleepAmt), 0, 0);
+            var toe = foot + new V3(0.10f, 0, 0);
+            Add(root, legR, knee, legR, Part.hindleg, 0, t1: 0.5f);
+            Add(knee, legR, foot, legR, Part.hindlow, 0, t0: 0.5f);
+            Add(foot, legR, toe, legR * 0.98f, Part.paw, 0);
+            o.bones.Add(new[] { Flat(root), Flat(knee), Flat(foot), Flat(toe) });
+        }
+        BLeg(pose.hl, 1); BLeg(pose.hr, -1);
+
+        void BArm(V3 origPaw, float side)
+        {
+            var d = origPaw - new V3(13, side * 7, 5);
+            float reach = clamp01((d.x - 6) / 14);
+            float shY = side * (tw + tr - 0.5f);
+            var standHand = new V3(0.8f + d.x * 0.85f, side * (tw + tr + 2.8f - reach * 8.5f) + d.y * 0.25f, 21.8f + d.z * 0.85f + max(0, d.x) * 0.28f);
+            var hand = V3.Mix(V3.Mix(V3.Mix(standHand, new V3(8.5f, side * (tw + tr + 2.2f), 19.0f), sitAmt * (1 - reach)), new V3(11, side * 8, 7), sleepAmt), new V3(9, side * 6, 14), pose.tuck);
+            var shoulder = chestP + new V3(0.4f, shY, 0.8f);
+            var elbow = V3.Mix(shoulder, hand, 0.50f) + new V3(-0.1f, side * 0.35f, 0.3f);
+            var tip = hand + (hand - elbow + new V3(0, 0, -0.001f)).Unit * 0.4f;
+            Add(shoulder, 5.0f, elbow, 4.8f, Part.foreleg, 1.4f, t1: 0.5f, side: side);
+            Add(elbow, 4.8f, hand, 4.6f, Part.forelow, 0, t0: 0.5f, side: side);
+            Add(hand, 4.6f, tip, 4.5f, Part.paw, 0, side: side);
+            o.bones.Add(new[] { Flat(shoulder), Flat(elbow), Flat(hand), Flat(tip) });
+        }
+        BArm(pose.fl, 1); BArm(pose.fr, -1);
+
+        var tp = hipP + new V3(-4.2f, (tw + tr - 1.5f) * stand, -9.8f * stand);
+        float el = Mix(-0.14f, pose.tailUp * 0.20f, 0.20f), sd = 1.55f * stand + pose.tailSide * 0.35f;
+        var tail = new List<V2> { Flat(hipP), Flat(tp) };
+        const int tn = 12; float tSeg = 17.5f * s.tail * (1 - pose.tuck * 0.5f) / tn;
+        for (int i = 0; i < tn; i++)
+        {
+            var q = tp + new V3(-cos(el) * cos(sd), cos(el) * sin(sd), sin(el)) * tSeg;
+            if (!rolling) q.z = max(q.z, 5.5f);
+            float t0 = (float)i / tn, t1 = (float)(i + 1) / tn;
+            Add(tp, Mix(2.75f, 2.50f, t0), q, Mix(2.75f, 2.50f, t1), Part.tail, 0, new V3(-1, 0, 0), t0, t1);
+            tp = q; tail.Add(Flat(q));
+            float w = (float)i / (tn - 1);
+            el += (0.105f + pose.tailCurl * 0.14f) * (0.45f + 1.05f * w);
+            sd += (-0.015f * stand + pose.tailSideCurl * 0.14f + pose.tailWave * sin(time * 3.2f - w * 3.0f)) * 0.18f;
+        }
+        float tuftS = 0.86f + 0.14f * s.fluff;
+        var tuftC = tp + new V3(0.8f, 3.8f * stand, 2.5f);
+        Add(tuftC, 8.4f * tuftS, tuftC + new V3(0.2f, 0, 0.1f), 8.4f * tuftS, Part.tail, 0, new V3(-1, 0, 0), 0.9f, 1, 2);
+
+        if (s.accessory == Accessory.collar || s.accessory == Accessory.bow)
+        {
+            V3 n = chestP + new V3(2, 0, 4.5f); float r = 11.5f * max(s.chub, hs);
+            var prev = n + new V3(r * 0.72f, 0, 0);
+            for (int i = 1; i <= 10; i++) { float a = i / 10f * 2 * PI; var q = n + new V3(cos(a) * r * 0.72f, sin(a) * r, 0); Add(prev, 2.2f, q, 2.2f, Part.acc, 0); prev = q; }
+            var c = n + new V3(r * 0.85f, 0, -0.5f);
+            if (s.accessory == Accessory.collar) Add(c, 3.6f, c + new V3(0.5f, 0, -0.5f), 3.6f, Part.white, 0);
+            else
+            {
+                foreach (float y in new[] { 1f, -1f }) Add(c + new V3(0, y, 0), 1.5f, c + new V3(0.5f, y * 7.5f, 0), 4.4f, Part.acc, 0);
+                Add(c + new V3(1.5f, 0, 0), 2.2f, c + new V3(1.5f, 0, 0.1f), 2.2f, Part.white, 0);
+            }
+        }
+        else if (s.accessory == Accessory.santa)
+        {
+            float tilt = sin(time * 2) * 2; var prev = SH(2, 14, 40);
+            for (int i = 1; i <= 10; i++) { float a = i / 10f * 2 * PI; var q = SH(2 + 10 * -sin(a), 14 * cos(a), 40); Add(prev, 3.8f, q, 3.8f, Part.white, 0); prev = q; }
+            Add(SH(2, 0, 42), 11.5f, SH(-3, 4, 57), 5.5f, Part.acc, 0);
+            Add(SH(-3, 4, 57), 5.5f, SH(-10, 14 + tilt, 58), 2.6f, Part.acc, 1);
+            Add(SH(-11, 18 + tilt, 54), 4.8f, SH(-11, 18 + tilt, 54.1f), 4.8f, Part.white, 0);
+        }
+
+        var hc = Proj(World(SH(2.0f, 0, 0)));
+        o.u.headC = new V4(hc, 22.0f * hs); o.u.headF = new V4(ViewDir(F), 0); o.u.headL = new V4(ViewDir(L), 0); o.u.headU = new V4(ViewDir(U), 0);
+        o.u.fur = Style.Vec(s.fur); o.u.fur2 = Style.Vec(s.fur2); o.u.eye = Style.Vec(s.eye); o.u.pupil = Style.Vec(s.pupil);
+        o.u.outline = Style.Vec(s.outline); o.u.inner = Style.Vec(s.inner); o.u.acc = Style.Vec(s.accessoryColor);
+        o.u.line = Style.Vec(s.inner);
+        o.u.p1 = new V4((int)s.pattern, 3.2f * s.outlineWidth, (int)eyes, pose.eyeOpen);
+        o.u.p2 = new V4(pose.mouth, spinner, s.nose ? 1 : 0, s.eyeSize);
+        o.u.p3 = new V4(0.17f * shadow, s.pupilSize, (int)s.animal, maneS);
+        o.u.view.z = o.prims.Count; o.u.view.w = time;
+        o.head = new V2(hc.x, hc.y); o.earTop = new V2(hc.x, max(Flat(SH(0, 14, 44)).y, Flat(SH(0, -14, 44)).y));
+        o.paw = Flat(V3.Mix(new V3(16, 14, 20), new V3(16, -14, 20), clamp01((pose.fr.x - pose.fl.x) / 12 + 0.5f)) * stand + new V3(12, 0, 8) * (1 - stand));
+        o.bones.Add(tail.ToArray());
+        o.bones.Add(new[] { Flat(hipP), Flat(chestP), Flat(headP) });
         return o;
     }
 }

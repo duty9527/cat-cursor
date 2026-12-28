@@ -139,6 +139,7 @@
     "animal.bunny": "兔子",
     "animal.bear": "小熊",
     "animal.dog": "小狗",
+    "animal.sprout": "小草",
     "animal.picture": "图片 / 表情",
     "pattern.solid": "纯色",
     "pattern.tabby": "虎斑纹",
@@ -178,6 +179,7 @@
     "style.bouldor": "Bouldor",
     "style.duskclaw": "Duskclaw",
     "style.novahound": "Novahound",
+    "style.sprout": "小草",
     "surprise.names": "小饼干, 像素, 麻薯, 面条, 华夫, 泡菜, 彗星, 橄榄, 豆腐, 之之",
     "word.meow": "喵！",
     "word.yip": "嗷！",
@@ -191,6 +193,7 @@
     "word.brrr": "好冷！",
     "word.boom": "轰！",
     "word.poof": "噗！",
-    "word.tada": "当当！"
+    "word.tada": "当当！",
+    "word.hiya": "冲呀！"
   }
 }

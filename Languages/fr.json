@@ -139,6 +139,7 @@
     "animal.bunny": "Lapin",
     "animal.bear": "Ours",
     "animal.dog": "Chien",
+    "animal.sprout": "Pousse",
     "animal.picture": "Image / emoji",
     "pattern.solid": "Uni",
     "pattern.tabby": "Tigré",
@@ -178,6 +179,7 @@
     "style.bouldor": "Bouldor",
     "style.duskclaw": "Duskclaw",
     "style.novahound": "Novahound",
+    "style.sprout": "Pousse",
     "surprise.names": "Biscuit, Pixel, Mochi, Nouille, Gaufre, Cornichon, Comète, Olive, Tofu, Ziggy",
     "word.meow": "MIAOU !",
     "word.yip": "KAÏ !",
@@ -191,6 +193,7 @@
     "word.brrr": "BRRR !",
     "word.boom": "BOUM !",
     "word.poof": "POUF !",
-    "word.tada": "TA-DAM !"
+    "word.tada": "TA-DAM !",
+    "word.hiya": "COUCOU !"
   }
 }

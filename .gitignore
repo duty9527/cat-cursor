@@ -4,3 +4,5 @@ docs/*.mp4
 windows/bin/
 windows/obj/
 windows/out/
+windows/dist/
+linux/build/
